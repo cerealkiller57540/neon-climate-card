@@ -1,4 +1,4 @@
-/* ── neon-climate-card-webgl v1.11.2 ────────────────────────────────────────────
+/* ── neon-climate-card-webgl v1.12.3 ────────────────────────────────────────────
  * Variante WEBGL de neon-climate-card : le souffle sous la grille n'est plus une
  * animation 2D scriptée mais un vrai fluide (Navier-Stokes stable, lignée Stam /
  * PavelDoGreat) rendu par shaders. Chaque fente de la grille est un jet à part
@@ -63,7 +63,7 @@
     'DM Sans','Playfair Display','Cinzel',
   ];
 
-  const CARD_VERSION = '1.11.2';
+  const CARD_VERSION = '1.12.3';
 
   function _nccEsc(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => (
@@ -909,6 +909,8 @@ const _EN = {
  "Effets avancés du titre": "Advanced title effects",
  "En-tête": "Header",
  "Entité climate *": "Climate entity *",
+ "Entité température": "Temperature entity",
+ "Facultatif — sinon current_temperature de l'entité climate": "Optional — otherwise current_temperature of the climate entity",
  "Entité humidité": "Humidity entity",
  "Entité principale": "Main entity",
  "Entité puissance": "Power entity",
@@ -972,7 +974,7 @@ const _EN = {
  "Volet — grand ouvert": "Vane — wide open",
  "défaut : blanc cassé": "default: off-white",
  "défaut : couleur du titre": "default: title colour",
- "défaut : couleur primaire — ex rgb(var(--rgb-lavande))": "default: primary colour — e.g. rgb(var(--rgb-lavande))",
+ "défaut : couleur primaire du thème": "default: theme primary colour",
  "défaut : taille du titre": "default: title size",
  "ex: Climatisation": "e.g. Air conditioning",
  "optionnel": "optional",
@@ -993,6 +995,32 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
   if (o) { if (o._li === l) return false; o._li = l; return true; }
   return false;
 };
+
+  // Valeurs de header interpolées dans le <style> de _neonHeaderCss() : un « ;} » y ouvrirait une règle.
+  // Valeur refusée = clé retirée (défaut), comme _necCssCfg de neon-entities.
+  const _NCC_CSS_HDR = {
+    color: 'color', glow_color: 'color', gradient_from: 'color', gradient_to: 'color',
+    icon_color: 'color', badge_color: 'color',
+    title_size: 'font-size', icon_size: 'width', font_weight: 'font-weight',
+    letter_spacing: 'letter-spacing', title_shadow: 'text-shadow',
+  };
+  function _nccCssOk(prop, v) {
+    if (typeof v === 'number') return Number.isFinite(v);
+    if (typeof v !== 'string' || /[<>{};"'`\\]|\/\*|\*\//.test(v)) return false;
+    // nombre nu (« 20 ») : _neonHeaderCss le convertit en px
+    return /^\s*\d*\.?\d+\s*$/.test(v) || !!globalThis.CSS?.supports?.(prop, v);
+  }
+  // Couleur de config posée dans un style ou un background : `url(https://…)` y ferait partir une requête externe.
+  function _nccColor(v, d) {
+    return v != null && v !== '' && _nccCssOk('color', String(v).trim()) ? String(v).trim() : d;
+  }
+  function _nccCssHdr(hdr) {
+    const h = { ...hdr };
+    for (const [k, prop] of Object.entries(_NCC_CSS_HDR)) if (h[k] != null && h[k] !== '' && !_nccCssOk(prop, h[k])) delete h[k];
+    // nom de police posé entre apostrophes
+    if (h.font && !/^[\w \-]+$/.test(h.font)) delete h.font;
+    return h;
+  }
 
   class NeonClimateCardWebgl extends HTMLElement {
 
@@ -1022,12 +1050,12 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
 
       // _config n'existe qu'après le super : les couleurs s'y greffent ensuite.
       for (const k in COLOR_DEFAULTS) {
-        this._config[k] = config[k] || COLOR_DEFAULTS[k];
+        this._config[k] = _nccColor(config[k], COLOR_DEFAULTS[k]);
       }
       const knob = {};
       for (const k in KNOB_DEFAULTS) {
         const d = KNOB_DEFAULTS[k];
-        knob[k] = typeof d === 'number' ? num(config[k], d) : (String(config[k] || '').trim() || d);
+        knob[k] = typeof d === 'number' ? num(config[k], d) : _nccColor(config[k], d);
       }
       this._knobCfg = knob;
       if (this._hass && this.shadowRoot) this._applyColors();
@@ -1478,7 +1506,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       ring.style.left = (f*100) + '%'; ring.style.top = top;
       ring.style.width = ring.style.height = k + 'px';
       const room = el.querySelector('.knob-room');
-      const rt = parseFloat(a.current_temperature);
+      const rt = parseFloat(this._roomTemp(a));
       room.hidden = !Number.isFinite(rt);
       if (Number.isFinite(rt)) {
         const lo = sl[0] < KNOB_LO ? 1 : 0;
@@ -2018,11 +2046,11 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
        * solveur lui-meme, il n y a plus rien a corriger ici. */
       const FAN_STEP = { low:1, medium:2, high:3, auto:4,
                          '1':1, '2':2, '3':3, quiet:1, silent:1, off:1 };
-      const force = FAN_STEP[attrs.fan_mode] != null ? FAN_STEP[attrs.fan_mode] : this._flow.force;
+      const force = Object.hasOwn(FAN_STEP, attrs.fan_mode) ? FAN_STEP[attrs.fan_mode] : this._flow.force;
 
       const SWING_STEP = { fully_closed:1, quarter_open:2, half_open:3,
                            three_quarters_open:4, fully_open:5 };
-      const hasSwing = attrs.swing_modes && attrs.swing_modes.length && (attrs.swing_mode in SWING_STEP);
+      const hasSwing = attrs.swing_modes && attrs.swing_modes.length && Object.hasOwn(SWING_STEP, attrs.swing_mode);
       const louver = hasSwing ? SWING_STEP[attrs.swing_mode] : this._flow.louver;
 
       return Object.assign({}, this._flow, { rgb, louver, force });
@@ -2089,7 +2117,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       return map[mode] || MODE_DEFAULTS[mode] || '#ffffff';
     }
     _neonHeaderCss() {
-      const hdr = (this._config.header && typeof this._config.header === 'object') ? this._config.header : {};
+      const hdr = (this._config.header && typeof this._config.header === 'object') ? _nccCssHdr(this._config.header) : {};
       const color  = hdr.color       || 'var(--primary-color)';
       // Nombre nu ('20') -> 'px' ajoute : sinon injecte dans clamp()/calc() -> valeur
       // invalide, propriete entiere rejetee par le navigateur, taille retombe sur
@@ -2400,8 +2428,8 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       this._call('climate', svc, { entity_id: this._config.entity, ...data });
     }
     _modeLabel(mode) {
-      return { off:'OFF', heat:'HEAT', cool:'COOL', dry:'DRY', fan_only:'FAN' }[mode]
-        || mode.toUpperCase();
+      const L = { off:'OFF', heat:'HEAT', cool:'COOL', dry:'DRY', fan_only:'FAN' };
+      return Object.hasOwn(L, mode) ? L[mode] : String(mode ?? '').toUpperCase();
     }
     _setWindMode(mode) {
       const c = {
@@ -2424,18 +2452,19 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         entity:          config.entity,
         name:            config.name            || null,
         humidity_entity: config.humidity_entity || null,
+        temperature_entity: config.temperature_entity || null,
         show_wind:       config.show_wind !== false,
         power_entity:    config.power_entity    || null,
         power_threshold: config.power_threshold != null ? parseFloat(config.power_threshold) : 10,
         // couleurs overridables
-        color_off:       config.color_off       || MODE_DEFAULTS.off,
-        color_heat:      config.color_heat      || MODE_DEFAULTS.heat,
-        color_cool:      config.color_cool      || MODE_DEFAULTS.cool,
-        color_dry:       config.color_dry       || MODE_DEFAULTS.dry,
-        color_fan:       config.color_fan       || MODE_DEFAULTS.fan_only,
-        color_pill:      config.color_pill      || PILL_DEFAULT,
-        color_fan_btn:   config.color_fan_btn   || '#00FFAA',
-        color_display:   config.color_display   || '#00fff9',  // couleur dot-matrix display AC
+        color_off:       _nccColor(config.color_off, MODE_DEFAULTS.off),
+        color_heat:      _nccColor(config.color_heat, MODE_DEFAULTS.heat),
+        color_cool:      _nccColor(config.color_cool, MODE_DEFAULTS.cool),
+        color_dry:       _nccColor(config.color_dry, MODE_DEFAULTS.dry),
+        color_fan:       _nccColor(config.color_fan, MODE_DEFAULTS.fan_only),
+        color_pill:      _nccColor(config.color_pill, PILL_DEFAULT),
+        color_fan_btn:   _nccColor(config.color_fan_btn, '#00FFAA'),
+        color_display:   _nccColor(config.color_display, '#00fff9'),  // couleur dot-matrix display AC
         neon_display_glow: config.neon_display_glow !== false,   // triple text-shadow ON/OFF
         header: config.header !== undefined ? config.header : {},
       };
@@ -2459,6 +2488,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         name: o.name || null,
         icon: o.icon || null,
         humidity_entity: o.humidity_entity || null,
+        temperature_entity: o.temperature_entity || null,
         power_entity: o.power_entity || null,
         power_threshold: th(o.power_threshold),
       });
@@ -2471,6 +2501,17 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
     }
     /* Pose la clim n° i comme clim active : tout le reste de la card lit
      * this._config.entity / humidity_entity / power_entity. */
+    /* Température ambiante : capteur dédié s'il est configuré et numérique,
+     * sinon current_temperature de la climate (seul le capteur de la clim
+     * mesure l'air à côté de l'unité, souvent faussé par le flux d'air). */
+    _roomTemp(attrs) {
+      const id = this._config.temperature_entity;
+      if (id) {
+        const st = this._hass && this._hass.states[id];
+        if (st && Number.isFinite(parseFloat(st.state))) return Math.round(parseFloat(st.state) * 10) / 10;
+      }
+      return attrs && attrs.current_temperature != null ? attrs.current_temperature : null;
+    }
     _applyClimate(i) {
       const c = this._climates[i];
       if (!c) return false;
@@ -2478,6 +2519,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       this._config.entity          = c.entity;
       this._config.name            = c.name;
       this._config.humidity_entity = c.humidity_entity;
+      this._config.temperature_entity = c.temperature_entity;
       this._config.power_entity    = c.power_entity;
       this._config.power_threshold = c.power_threshold != null ? c.power_threshold : 10;
       return true;
@@ -2941,7 +2983,8 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       const attrs   = state.attributes;
       const target  = attrs.temperature != null ? attrs.temperature
                   : attrs.target_temp_high != null ? attrs.target_temp_high : '--';
-      const ambient = attrs.current_temperature != null ? attrs.current_temperature : '--';
+      const rt0     = this._roomTemp(attrs);
+      const ambient = rt0 != null ? rt0 : '--';
       const name    = this._config.name || attrs.friendly_name || 'CLIM';
 
       let humid = '--';
@@ -2991,7 +3034,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
 
       // fan mode — bouton cycle
       const fanModes  = attrs.fan_modes;
-      const fanMode   = attrs.fan_mode || '';
+      const fanMode   = String(attrs.fan_mode ?? '');
       const fanCycleBtn = sr.getElementById('fan-cycle-btn');
       if (fanCycleBtn) {
         const hasFan = !!(fanModes && fanModes.length);
@@ -2999,7 +3042,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         fanCycleBtn.style.display = hasFan ? '' : 'none';
         if (hasFan) {
           const FAN_ICO = { off:'⏻', low:'🌬', medium:'💨', high:'🌪', auto:'♾' };
-          const ico   = FAN_ICO[fanMode] || '💨';
+          const ico   = Object.hasOwn(FAN_ICO, fanMode) ? FAN_ICO[fanMode] : '💨';
           const lbl   = fanMode.toUpperCase().slice(0, 4);
           const col   = this._config.color_fan_btn;
           const active = fanMode !== 'off';
@@ -3156,8 +3199,9 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
             this._entity(`extra_climates.${i}.entity`, 'Entité climate', 'climate');
             this._text(`extra_climates.${i}.name`, "Nom (bulle de la puce)", 'Vide = friendly_name');
             this._icon(`extra_climates.${i}.icon`, "Icône de la puce (mdi)");
-            this._entity(`extra_climates.${i}.humidity_entity`, 'Entité humidité', 'sensor');
-            this._entity(`extra_climates.${i}.power_entity`, 'Entité puissance', 'sensor');
+            this._entity(`extra_climates.${i}.temperature_entity`, 'Entité température', 'sensor', 'temperature');
+            this._entity(`extra_climates.${i}.humidity_entity`, 'Entité humidité', 'sensor', 'humidity');
+            this._entity(`extra_climates.${i}.power_entity`, 'Entité puissance', 'sensor', 'power');
             this._text(`extra_climates.${i}.power_threshold`, 'Seuil puissance (W)', '10');
           });
         }
@@ -3175,7 +3219,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
           this._text('header.letter_spacing', 'Espacement', 'clamp(1px, 0.5cqi, 3px)');
           this._toggle('header.uppercase', 'Majuscules', true);
           this._toggle('header.italic', 'Italique', false);
-          this._color('header.color', 'Couleur titre', 'var(--primary-color)', 'défaut : couleur primaire — ex rgb(var(--rgb-lavande))');
+          this._color('header.color', 'Couleur titre', 'var(--primary-color)', 'défaut : couleur primaire du thème');
           this._color('header.icon_color', "Couleur de l'icône", 'défaut : couleur du titre');
           this._text('header.icon_size', "Taille de l'icône", 'défaut : taille du titre');
         });
@@ -3193,9 +3237,11 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       });
 
       this._group('Capteurs', false, () => {
-        this._entity('humidity_entity', 'Entité humidité', 'sensor');
+        this._entity('temperature_entity', 'Entité température', 'sensor', 'temperature');
+        this._hint("Facultatif — sinon current_temperature de l'entité climate");
+        this._entity('humidity_entity', 'Entité humidité', 'sensor', 'humidity');
         this._hint("Facultatif — sinon current_humidity de l'entité climate");
-        this._entity('power_entity', 'Entité puissance', 'sensor');
+        this._entity('power_entity', 'Entité puissance', 'sensor', 'power');
         this._hint("Facultatif — anime le flux d'air seulement si puissance ≥ seuil (sinon basé sur le mode seul)");
         this._text('power_threshold', 'Seuil puissance (W)', '10');
         this._toggle('show_wind', 'Animation air', true);
@@ -3349,7 +3395,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       cb.addEventListener('change', () => this._set(key, cb.checked));
       w.appendChild(cb); return cb;
     }
-    _color(key, label, cssDefault = null, ph = 'ex: #FF3366 / rgb(var(--rgb-lavande)) / var(--primary-color)') {
+    _color(key, label, cssDefault = null, ph = 'ex: #FF3366 / var(--primary-color)') {
       const w = this._row(_t(label)).wrap;
       const box = document.createElement('div'); box.className = 'color-row';
       const txt = document.createElement('input'); txt.type = 'text'; txt.placeholder = _t(ph); txt.dataset.key = key; txt.value = this._read(key) ?? '';
@@ -3378,11 +3424,12 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       inp.addEventListener('input', () => this._set(key, inp.value));
       box.appendChild(inp); box.appendChild(prev); w.appendChild(box); return inp;
     }
-    _entity(key, label, prefix = '') {
+    /* `dc` : device_class attendue (temperature, humidity, power) — la liste ne propose que les capteurs qui matchent. */
+    _entity(key, label, prefix = '', dc = '') {
       const w = this._row(_t(label)).wrap;
       const inp = document.createElement('input'); inp.type = 'text'; inp.autocomplete = 'off';
-      inp.placeholder = (prefix || 'domain') + '.…'; inp.dataset.key = key; inp.dataset.prefix = prefix;
-      inp.setAttribute('list', `ncc-ent-${(prefix || 'all').replace(/[^a-z]/g, '')}`);
+      inp.placeholder = (prefix || 'domain') + '.…'; inp.dataset.key = key; inp.dataset.prefix = prefix; inp.dataset.dc = dc;
+      inp.setAttribute('list', `ncc-ent-${(prefix || 'all').replace(/[^a-z]/g, '')}${dc ? '-' + dc : ''}`);
       inp.value = this._read(key) ?? '';
       inp.addEventListener('input', () => this._set(key, inp.value.trim()));
       w.appendChild(inp); return inp;
@@ -3423,7 +3470,17 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         const id = inp.getAttribute('list'); if (!id) return;
         let dl = this.querySelector('#' + id);
         if (!dl) { dl = document.createElement('datalist'); dl.id = id; this.appendChild(dl); }
-        const ids = Object.keys(this._hass.states).filter(e => e.startsWith(inp.dataset.prefix || '')).sort();
+        const dc = inp.dataset.dc;
+        const TEMP_UNITS = ['°C', '°F', 'K'];
+        const match = e => {
+          if (!e.startsWith(inp.dataset.prefix || '')) return false;
+          if (!dc) return true;
+          const at = this._hass.states[e].attributes || {};
+          return at.device_class === dc
+            || (!at.device_class && ((dc === 'temperature' && TEMP_UNITS.includes(at.unit_of_measurement))
+                                  || (dc === 'power' && ['W', 'kW'].includes(at.unit_of_measurement))));
+        };
+        const ids = Object.keys(this._hass.states).filter(match).sort();
         if (dl.childElementCount === ids.length) return;
         dl.textContent = '';
         const frag = document.createDocumentFragment();
