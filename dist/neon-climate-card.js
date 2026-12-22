@@ -1,4 +1,4 @@
-/* ── neon-climate-card-webgl v1.12.3 ────────────────────────────────────────────
+/* ── neon-climate-card-webgl v1.12.4 ────────────────────────────────────────────
  * Variante WEBGL de neon-climate-card : le souffle sous la grille n'est plus une
  * animation 2D scriptée mais un vrai fluide (Navier-Stokes stable, lignée Stam /
  * PavelDoGreat) rendu par shaders. Chaque fente de la grille est un jet à part
@@ -63,7 +63,7 @@
     'DM Sans','Playfair Display','Cinzel',
   ];
 
-  const CARD_VERSION = '1.12.3';
+  const CARD_VERSION = '1.12.4';
 
   function _nccEsc(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => (
@@ -3409,7 +3409,8 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
     _resolveColor(css) {
       try {
         const probe = document.createElement('span');
-        probe.style.cssText = `color:${css};position:absolute;left:-9999px;top:-9999px`;
+        probe.style.cssText = 'position:absolute;left:-9999px;top:-9999px';
+        probe.style.color = css;
         this.appendChild(probe);
         const rgb = getComputedStyle(probe).color; probe.remove();
         const m = rgb.match(/(\d+),\s*(\d+),\s*(\d+)/);
