@@ -1,4 +1,4 @@
-/* ── neon-climate-card-webgl v1.12.4 ────────────────────────────────────────────
+/* ── neon-climate-card-webgl v1.12.6 ────────────────────────────────────────────
  * Variante WEBGL de neon-climate-card : le souffle sous la grille n'est plus une
  * animation 2D scriptée mais un vrai fluide (Navier-Stokes stable, lignée Stam /
  * PavelDoGreat) rendu par shaders. Chaque fente de la grille est un jet à part
@@ -63,7 +63,7 @@
     'DM Sans','Playfair Display','Cinzel',
   ];
 
-  const CARD_VERSION = '1.12.4';
+  const CARD_VERSION = '1.12.6';
 
   function _nccEsc(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => (
@@ -854,6 +854,9 @@
 /* ── i18n FR/EN : la clé est la chaîne française (le français s'affiche tel quel) ── */
 let _lang = /^fr/i.test(document.documentElement.lang || '') ? 'fr' : 'en';   // HA pose <html lang> ; hass.language fait foi ensuite
 const _EN = {
+  'Entités secondaires': 'Secondary entities',
+  'Apparence': 'Appearance',
+  'Effets': 'Effects',
  "Typographie": "Typography",
  "Glow & gradient": "Glow & gradient",
  "nombre de fentes — un faisceau par fente": "number of vents — one beam per vent",
@@ -3136,7 +3139,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
 
       const r = document.createElement('input');
       r.type = 'range'; r.min = min; r.max = max; r.step = step;
-      r.dataset.key = key;
+      r.dataset.key = key; r.dataset.dflt = dflt;
       const cur = this._read(key);
       r.value = (cur == null || cur === '') ? dflt : cur;
       r.style.cssText = 'flex:1 1 auto;min-width:0;accent-color:var(--primary-color);cursor:pointer;';
@@ -3145,7 +3148,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       out.style.cssText = 'flex:none;width:52px;text-align:right;font-variant-numeric:tabular-nums;' +
                           'font-size:12px;color:var(--ned-label);';
       const show = () => { out.textContent = parseFloat(r.value).toFixed(dec); };
-      show();
+      show(); r._show = show;   // appelé aussi à la resynchro
 
       r.addEventListener('input', () => {
         show();
@@ -3178,6 +3181,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         o.value = v; o.textContent = _t(lbl); s.appendChild(o);
       });
       const cur = this._read(key);
+      s.dataset.key = key; s.dataset.dflt = dflt;   // resynchro : clé absente = défaut
       s.value = (cur == null || cur === '') ? dflt : cur;
       s.addEventListener('change', () => this._set(key, s.value === dflt ? '' : s.value));
       w.appendChild(s);
@@ -3191,6 +3195,44 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       this._text('name', 'Nom affiché', 'Vide = friendly_name');
       this._icon('icon', "Icône de la puce (mdi)");
       this._hint("Puce de l'en-tête quand plusieurs clims — vide = devinée sur le nom (chambre, bureau, salon…)");
+
+      this._group('En-tête', false, () => {
+        this._text('header.title', 'Titre', 'ex: Climatisation');
+        this._text('header.subtitle', 'Sous-titre', 'optionnel — texte sous le titre');
+        this._icon('header.icon', 'Icône (mdi)');
+        this._text('header.badge', 'Badge', 'optionnel — étiquette courte à côté du titre, ex: AUTO');
+        this._text('header.title_size', 'Taille titre', '16px');
+        this._color('header.color', 'Couleur titre', 'var(--primary-color)', 'défaut : couleur primaire du thème');
+        // valeur vide = police du thème : sans cette entrée, aucun choix ne correspond au défaut
+        this._select('header.font', 'Police', [['', '— thème HA —'], ...NEON_FONTS], '');
+        this._toggle('header.uppercase', 'Majuscules', true);
+        this._group('Effets avancés du titre', false, () => {
+          this._text('header.font_weight', 'Épaisseur', '400');
+          this._text('header.letter_spacing', 'Espacement', 'clamp(1px, 0.5cqi, 3px)');
+          this._toggle('header.italic', 'Italique', false);
+          this._text('header.title_shadow', 'Text-shadow', '0 0 6px ...');
+          this._toggle('header.gradient', 'Titre en dégradé');
+          this._color('header.gradient_from', 'Dégradé — départ', 'var(--primary-color)');
+          this._color('header.gradient_to', 'Dégradé — arrivée', 'var(--accent-color)');
+          this._toggle('header.glow', 'Glow du titre');
+          this._text('header.glow_size', 'Taille du glow', '12');
+          this._color('header.glow_color', 'Couleur du glow', 'var(--primary-color)');
+          this._toggle('header.flicker', 'Scintillement du titre');
+          this._color('header.icon_color', "Couleur de l'icône", 'défaut : couleur du titre');
+          this._text('header.icon_size', "Taille de l'icône", 'défaut : taille du titre');
+          this._hint('Mêmes réglages que la neon-entities-card. Text-shadow, si renseigné, remplace le glow.');
+        });
+      });
+
+      this._group('Entités secondaires', false, () => {
+        this._entity('temperature_entity', 'Entité température', 'sensor', 'temperature');
+        this._hint("Facultatif — sinon current_temperature de l'entité climate");
+        this._entity('humidity_entity', 'Entité humidité', 'sensor', 'humidity');
+        this._hint("Facultatif — sinon current_humidity de l'entité climate");
+        this._entity('power_entity', 'Entité puissance', 'sensor', 'power');
+        this._hint("Facultatif — anime le flux d'air seulement si puissance ≥ seuil (sinon basé sur le mode seul)");
+        this._text('power_threshold', 'Seuil puissance (W)', '10');
+      });
 
       this._group('Clims supplémentaires', false, () => {
         this._hint("Facultatif — chaque clim ajoutée apparaît comme une puce dans l'en-tête ; la card bascule de l'une à l'autre.");
@@ -3207,64 +3249,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         }
       });
 
-      this._group('En-tête', false, () => {
-        this._text('header.title', 'Titre', 'ex: Climatisation');
-        this._text('header.subtitle', 'Sous-titre', 'optionnel — texte sous le titre');
-        this._icon('header.icon', 'Icône (mdi)');
-        this._text('header.badge', 'Badge', 'optionnel — étiquette courte à côté du titre, ex: AUTO');
-        this._group('Typographie', false, () => {
-          this._text('header.title_size', 'Taille titre', '16px');
-          this._select('header.font', 'Police', NEON_FONTS, '— thème HA —');
-          this._text('header.font_weight', 'Épaisseur', '400');
-          this._text('header.letter_spacing', 'Espacement', 'clamp(1px, 0.5cqi, 3px)');
-          this._toggle('header.uppercase', 'Majuscules', true);
-          this._toggle('header.italic', 'Italique', false);
-          this._color('header.color', 'Couleur titre', 'var(--primary-color)', 'défaut : couleur primaire du thème');
-          this._color('header.icon_color', "Couleur de l'icône", 'défaut : couleur du titre');
-          this._text('header.icon_size', "Taille de l'icône", 'défaut : taille du titre');
-        });
-        this._group('Glow & gradient', false, () => {
-          this._toggle('header.glow', 'Glow du titre');
-          this._text('header.glow_size', 'Taille du glow', '12');
-          this._color('header.glow_color', 'Couleur du glow', 'var(--primary-color)');
-          this._toggle('header.gradient', 'Titre en dégradé');
-          this._color('header.gradient_from', 'Dégradé — départ', 'var(--primary-color)');
-          this._color('header.gradient_to', 'Dégradé — arrivée', 'var(--accent-color)');
-          this._text('header.title_shadow', 'Text-shadow', '0 0 6px ...');
-          this._toggle('header.flicker', 'Scintillement du titre');
-          this._hint('Mêmes réglages que la neon-entities-card. Text-shadow, si renseigné, remplace le glow.');
-        });
-      });
-
-      this._group('Capteurs', false, () => {
-        this._entity('temperature_entity', 'Entité température', 'sensor', 'temperature');
-        this._hint("Facultatif — sinon current_temperature de l'entité climate");
-        this._entity('humidity_entity', 'Entité humidité', 'sensor', 'humidity');
-        this._hint("Facultatif — sinon current_humidity de l'entité climate");
-        this._entity('power_entity', 'Entité puissance', 'sensor', 'power');
-        this._hint("Facultatif — anime le flux d'air seulement si puissance ≥ seuil (sinon basé sur le mode seul)");
-        this._text('power_threshold', 'Seuil puissance (W)', '10');
-        this._toggle('show_wind', 'Animation air', true);
-      });
-
-      this._group('Flux d\'air (WebGL)', false, () => {
-        this._select('flow_quality', 'Qualité', [
-          ['auto',  'Auto — léger sur écran dense (recommandé)'],
-          ['full',  'Complet — canvas jusqu\'à 2×'],
-          ['light', 'Léger — canvas 1×, moins gourmand'],
-          ['off',   'Désactivé — aucune animation'],
-        ], 'auto', 'Sur mobile (écran dense), « léger » rend le flux PLUS visible et ~7× moins coûteux : ' +
-                   'à 2× la même matière est diluée sur 4× plus de pixels. L\'animation se met aussi en ' +
-                   'veille dès que la card sort de l\'écran.');
-        this._group('Réglages fins du flux (19 paramètres)', false, () => {
-          this._hint('Double-clic sur une valeur pour revenir au défaut.');
-          FLOW_META.forEach(([k, min, max, step, dec, note]) => {
-            this._slider('flow_' + k, k, min, max, step, dec, FLOW_DEFAULTS[k], note);
-          });
-        });
-      });
-
-      this._group('Couleurs', false, () => {
+      this._group('Apparence', false, () => {
         this._group('Boutons mode', false, () => {
           this._color('color_off', 'OFF', MODE_DEFAULTS.off);
           this._color('color_heat', 'HEAT', MODE_DEFAULTS.heat);
@@ -3293,6 +3278,26 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
           this._color('color_fan_hi',   'Ventilation — maxi',  COLOR_DEFAULTS.color_fan_hi);
           this._color('color_swing_lo', 'Volet — fermé',       COLOR_DEFAULTS.color_swing_lo);
           this._color('color_swing_hi', 'Volet — grand ouvert', COLOR_DEFAULTS.color_swing_hi);
+        });
+      });
+
+      this._group('Effets', false, () => {
+        this._toggle('show_wind', 'Animation air', true);
+        this._group('Flux d\'air (WebGL)', false, () => {
+          this._select('flow_quality', 'Qualité', [
+            ['auto',  'Auto — léger sur écran dense (recommandé)'],
+            ['full',  'Complet — canvas jusqu\'à 2×'],
+            ['light', 'Léger — canvas 1×, moins gourmand'],
+            ['off',   'Désactivé — aucune animation'],
+          ], 'auto', 'Sur mobile (écran dense), « léger » rend le flux PLUS visible et ~7× moins coûteux : ' +
+                     'à 2× la même matière est diluée sur 4× plus de pixels. L\'animation se met aussi en ' +
+                     'veille dès que la card sort de l\'écran.');
+          this._group('Réglages fins du flux (19 paramètres)', false, () => {
+            this._hint('Double-clic sur une valeur pour revenir au défaut.');
+            FLOW_META.forEach(([k, min, max, step, dec, note]) => {
+              this._slider('flow_' + k, k, min, max, step, dec, FLOW_DEFAULTS[k], note);
+            });
+          });
         });
       });
     }
@@ -3324,10 +3329,14 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         const parts = key.split('.');
         let o = this._config;
         for (let i = 0; i < parts.length - 1; i++) {
-          if (!o[parts[i]] || typeof o[parts[i]] !== 'object') o[parts[i]] = /^\d+$/.test(parts[i + 1]) ? [] : {};
-          o = o[parts[i]];
+          // pollution de prototype : refus du segment avant tout accès en écriture
+          const p = parts[i];
+          if (p === '__proto__' || p === 'constructor' || p === 'prototype') return;
+          if (!o[p] || typeof o[p] !== 'object') o[p] = /^\d+$/.test(parts[i + 1]) ? [] : {};
+          o = o[p];
         }
         const last = parts[parts.length - 1];
+        if (last === '__proto__' || last === 'constructor' || last === 'prototype') return;
         if (empty) delete o[last]; else o[last] = value;
         if (Array.isArray(this._config[parts[0]])) {
           /* liste : trous comblés par {}, éléments vides de queue retirés */
@@ -3339,7 +3348,8 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
           const parent = parts.slice(0, -1).reduce((a, k) => a && a[k], this._config);
           if (parent && typeof parent === 'object' && !Object.keys(parent).length) delete this._config[parts[0]];
         }
-      } else if (empty) { delete this._config[key]; }
+      } else if (key === '__proto__' || key === 'constructor' || key === 'prototype') { return; }
+      else if (empty) { delete this._config[key]; }
       else { this._config[key] = value; }
       this.dispatchEvent(new CustomEvent('config-changed',
         { detail: { config: { ...this._config } }, bubbles: true, composed: true }));
@@ -3351,7 +3361,8 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         const v = this._read(el.dataset.key);
         if (el.type === 'checkbox') el.checked = el.dataset.defaultOn ? (v !== false) : !!v;
         else {
-          el.value = (v == null ? '' : v);
+          el.value = (v == null || v === '') ? (el.dataset.dflt ?? '') : v;
+          el._show?.();
           if (el._pick) el._pick.value = this._toHex(el.value) || (el._cssDefault ? this._resolveColor(el._cssDefault) : null) || '#6200EA';
         }
       });
