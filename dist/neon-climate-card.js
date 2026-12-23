@@ -1,4 +1,4 @@
-/* ── neon-climate-card-webgl v1.12.6 ────────────────────────────────────────────
+/* ── neon-climate-card-webgl v1.12.7 ────────────────────────────────────────────
  * Variante WEBGL de neon-climate-card : le souffle sous la grille n'est plus une
  * animation 2D scriptée mais un vrai fluide (Navier-Stokes stable, lignée Stam /
  * PavelDoGreat) rendu par shaders. Chaque fente de la grille est un jet à part
@@ -63,7 +63,7 @@
     'DM Sans','Playfair Display','Cinzel',
   ];
 
-  const CARD_VERSION = '1.12.6';
+  const CARD_VERSION = '1.12.7';
 
   function _nccEsc(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => (
@@ -854,6 +854,11 @@
 /* ── i18n FR/EN : la clé est la chaîne française (le français s'affiche tel quel) ── */
 let _lang = /^fr/i.test(document.documentElement.lang || '') ? 'fr' : 'en';   // HA pose <html lang> ; hass.language fait foi ensuite
 const _EN = {
+ "Entité climate": "Climate entity",
+ "Icône de la puce (mdi)": "Chip icon (mdi)",
+ "Nom (bulle de la puce)": "Name (chip tooltip)",
+ "Puce de l'en-tête quand plusieurs clims — vide = devinée sur le nom (chambre, bureau, salon…)": "Header chip when there are several units — empty = guessed from the name (bedroom, office, living room…)",
+ "Facultatif — chaque clim ajoutée apparaît comme une puce dans l'en-tête ; la card bascule de l'une à l'autre.": "Optional — each added unit shows as a chip in the header; the card switches between them.",
   'Entités secondaires': 'Secondary entities',
   'Apparence': 'Appearance',
   'Effets': 'Effects',
