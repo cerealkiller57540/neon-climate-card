@@ -1,4 +1,4 @@
-/* ── neon-climate-card-webgl v1.12.7 ────────────────────────────────────────────
+/* ── neon-climate-card-webgl v1.12.8 ────────────────────────────────────────────
  * Variante WEBGL de neon-climate-card : le souffle sous la grille n'est plus une
  * animation 2D scriptée mais un vrai fluide (Navier-Stokes stable, lignée Stam /
  * PavelDoGreat) rendu par shaders. Chaque fente de la grille est un jet à part
@@ -63,7 +63,7 @@
     'DM Sans','Playfair Display','Cinzel',
   ];
 
-  const CARD_VERSION = '1.12.7';
+  const CARD_VERSION = '1.12.8';
 
   function _nccEsc(v) {
     return String(v ?? '').replace(/[&<>"']/g, c => (
@@ -898,6 +898,9 @@ const _EN = {
  "Couleur de l'icône": "Icon colour",
  "Couleur display AC": "AC display colour",
  "Couleur du glow": "Glow colour",
+ "Taille du glow de l'icône": "Icon glow size",
+ "Couleur du glow de l'icône": "Icon glow colour",
+ "défaut : comme le titre": "default: same as the title",
  "Couleur glow": "Glow colour",
  "Couleur icône": "Icon colour",
  "Couleur pill température": "Temperature pill colour",
@@ -1007,7 +1010,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
   // Valeurs de header interpolées dans le <style> de _neonHeaderCss() : un « ;} » y ouvrirait une règle.
   // Valeur refusée = clé retirée (défaut), comme _necCssCfg de neon-entities.
   const _NCC_CSS_HDR = {
-    color: 'color', glow_color: 'color', gradient_from: 'color', gradient_to: 'color',
+    color: 'color', glow_color: 'color', icon_glow_color: 'color', gradient_from: 'color', gradient_to: 'color',
     icon_color: 'color', badge_color: 'color',
     title_size: 'font-size', icon_size: 'width', font_weight: 'font-weight',
     letter_spacing: 'letter-spacing', title_shadow: 'text-shadow',
@@ -2170,9 +2173,14 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
       const hdrSpacing = hdr.letter_spacing || 'clamp(1px, 0.5cqi, 3px)';
       const hdrUpper   = hdr.uppercase === false ? 'none' : 'uppercase';
       const hdrItalic  = hdr.italic ? 'italic' : 'normal';
-      const hdrIconGlow = hdr.glow
-        ? `filter:drop-shadow(0 0 ${Math.round(hdrGlowSize*0.2)}px #fff) drop-shadow(0 0 ${Math.round(hdrGlowSize*0.4)}px ${hdrGlowColor}) drop-shadow(0 0 ${Math.round(hdrGlowSize*0.8)}px ${hdrGlowColor}) drop-shadow(0 0 ${hdrGlowSize}px ${hdrGlowColor});`
-        : '';
+      // Champ vide = glow du titre ; une valeur propre à l'icône l'emporte, même titre sans glow ; 0 = aucun.
+      const iconGlow = (h, on, size, color, k = 'icon_glow_') => {
+        const own = parseFloat(h[k + 'size']), s = own >= 0 ? own : size, own_c = h[k + 'color'], c = own_c || color;
+        if (own === 0) return 'none';
+        if (!(on || own > 0 || own_c)) return '';
+        return [[.2, '#fff'], [.4, c], [.8, c], [1, c]].map(([f, v]) => `drop-shadow(0 0 ${f === 1 ? s : Math.round(s * f)}px ${v})`).join(' ');
+      };
+      const hdrIconGlow = (f => f && `filter:${f};`)(iconGlow(hdr, hdr.glow, hdrGlowSize, hdrGlowColor));
       const badgeColor = hdr.badge_color || 'rgba(0,255,249,0.7)';
       // Bordure/fond des puces = icon_color du header, comme leurs icônes.
       const chipColor = hdrIconColor;
@@ -3225,6 +3233,8 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
           this._toggle('header.flicker', 'Scintillement du titre');
           this._color('header.icon_color', "Couleur de l'icône", 'défaut : couleur du titre');
           this._text('header.icon_size', "Taille de l'icône", 'défaut : taille du titre');
+          this._text('header.icon_glow_size', "Taille du glow de l'icône", '');
+          this._color('header.icon_glow_color', "Couleur du glow de l'icône", this._read('header.glow_color') || 'var(--primary-color, #00E8FF)', 'défaut : comme le titre');
           this._hint('Mêmes réglages que la neon-entities-card. Text-shadow, si renseigné, remplace le glow.');
         });
       });
@@ -3520,6 +3530,7 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
         .row label { flex:0 0 160px;font-size:12px;color:var(--ned-label); }
         .row label .mdi-link { color:var(--ned-accent);font-size:9px;text-transform:none;letter-spacing:0; }
         .field-wrap { flex:1;min-width:0;display:flex; }
+        input[type=number]::-webkit-inner-spin-button { opacity:1; }
         input[type=text],input[type=number],select { flex:1;width:100%;padding:4px 8px;border:1px solid var(--ned-line);border-radius:4px;background:var(--card-background-color);color:var(--primary-text-color);font-size:12px;outline:none;box-sizing:border-box; }
         select { cursor:pointer; }
         input:focus,select:focus { box-shadow:0 0 0 1px var(--primary-color); }
@@ -3542,6 +3553,70 @@ const _setLang = (h, o) => {   // o = instance (card/éditeur) : true tant que L
     }
   }
 
+  // Champs numériques à flèches : clé → { base, pas, min, max, px }.
+  // base = valeur réelle quand le champ est vide (nombre, ou fonction de n(clé) pour un défaut qui dépend d'un autre champ).
+  // px = CSS posé tel quel par la card : un nombre nu reçoit l'unité.
+  // Une valeur en em, rem ou clamp() garde un champ texte : un type=number l'afficherait vide.
+  ((Editor, table) => {
+    const P = Editor.prototype, NB = /^\s*(-?(?:\d+\.?\d*|\.\d+))\s*(?:px)?\s*$/;
+    const nb = v => { const m = NB.exec(v ?? ''); return m ? +m[1] : null; };
+    const cle = el => (el.dataset.section ? el.dataset.section + '.' : '') + (el.dataset.key || el.dataset.k || '');
+    const def = k => table[k] || table[k.replace(/\.\d+\./, '.*.')];
+    const champs = ed => [...(ed.shadowRoot || ed).querySelectorAll('input')].filter(el => /^(text|number)$/.test(el.type) && def(cle(el)));
+    const libre = el => el.getRootNode().activeElement !== el;
+    const base = (ed, k) => {
+      const b = def(k)?.base;
+      return typeof b === 'function' ? b(q => nb(champs(ed).find(el => cle(el) === q)?.value) ?? base(ed, q), ed) : b;
+    };
+    const montre = ed => champs(ed).filter(libre).forEach(el => {
+      const k = cle(el), d = def(k), v = String(el.value).trim(), n = nb(v);
+      el.type = v && n === null ? 'text' : 'number';
+      if (d.pas != null) el.step = d.pas;
+      if (d.min != null) el.min = d.min;
+      if (d.max != null) el.max = d.max;
+      el.value = n ?? v;
+      if (d.base != null) el.placeholder = base(ed, k);
+    });
+    // champ vide : les flèches partent du défaut affiché, pas de zéro
+    const amorce = (ed, el) => {
+      if (el?.type !== 'number' || el.value !== '' || el.validity.badInput) return;
+      const b = base(ed, cle(el)) ?? nb(el.placeholder);
+      if (b != null) { el.value = b; el._amorce = true; }
+    };
+    const branche = ed => {
+      if (ed._fleches) return;
+      ed._fleches = true;
+      const r = ed.shadowRoot || ed;
+      r.addEventListener('pointerdown', e => { if (e.pointerType === 'mouse' && e.offsetX > e.target.offsetWidth - 28) amorce(ed, e.target); }, true);
+      r.addEventListener('keydown', e => { if (e.key === 'ArrowUp' || e.key === 'ArrowDown') amorce(ed, e.target); }, true);
+      r.addEventListener('input', e => { e.target._amorce = false; }, true);
+      const annule = e => { if (e.target._amorce) { e.target.value = ''; e.target._amorce = false; } };
+      r.addEventListener('pointerup', annule, true);
+      r.addEventListener('focusout', e => { annule(e); setTimeout(() => montre(ed)); });
+    };
+    for (const m of ['_render', '_renderEditor', '_build', '_syncValues', '_sync', '_buildEditor', '_syncEditor']) {
+      const f = P[m];
+      if (f) P[m] = function (...a) {
+        champs(this).filter(libre).forEach(el => { el.type = 'text'; });
+        const r = f.apply(this, a);
+        branche(this); montre(this);
+        return r;
+      };
+    }
+    if (Object.values(table).some(d => d.px)) {
+      const f = P._set;
+      P._set = function (k, v, ...a) { return f.call(this, k, def(k)?.px && v !== '' && nb(v) !== null ? nb(v) + 'px' : v, ...a); };
+    }
+  })(NeonClimateCardWebglEditor, {
+    'header.title_size': { base: 16, pas: 1, min: 6 },
+    'header.font_weight': { base: 700, pas: 100, min: 100, max: 900 },
+    'header.letter_spacing': { base: 3, pas: 0.5, min: -20, px: 1 },
+    'header.glow_size': { base: 12, pas: 1, min: 1 },
+    'header.icon_glow_size': { base: n => n('header.glow_size'), pas: 1, min: 0 },
+    'header.icon_size': { base: n => n('header.title_size'), pas: 1, min: 6 },
+    power_threshold: { base: 10, pas: 5, min: 0 },
+    'extra_climates.*.power_threshold': { base: 10, pas: 5, min: 0 },
+  });
   customElements.define('neon-climate-card-webgl-editor', NeonClimateCardWebglEditor);
   // Une valeur de config interpolée dans un <style> ne doit pas pouvoir le refermer.
   function _nccCfgSafe(v, path) {

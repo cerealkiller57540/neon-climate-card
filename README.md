@@ -85,7 +85,7 @@ extra_climates:                                 # optional — more units in the
 | `color_fan_btn` | colour | `#00FFAA` | Fan button |
 | `color_display` | colour | `#00fff9` | Dot-matrix display |
 | `neon_display_glow` | bool | `true` | Triple glow on the display digits |
-| `header` | object | — | `title`, `subtitle`, `icon`, `icon_color`, `icon_size`, `title_size`, `glow`, `glow_color`, `glow_size`, `gradient`, `gradient_from`, `gradient_to` |
+| `header` | object | — | `title`, `subtitle`, `icon`, `icon_color`, `icon_size`, `title_size`, `glow`, `glow_color`, `glow_size`, `icon_glow_size`, `icon_glow_color`, `gradient`, `gradient_from`, `gradient_to` |
 
 | Option | Default | Description |
 |---|---|---|
