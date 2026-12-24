@@ -11,14 +11,14 @@
 
 [![Open your Home Assistant instance and open this repository in HACS.](https://my.home-assistant.io/badges/hacs_repository.svg)](https://my.home-assistant.io/redirect/hacs_repository/?owner=cerealkiller57540&repository=neon-climate-card&category=plugin)
 
-<img src="https://raw.githubusercontent.com/cerealkiller57540/neon-climate-card/main/images/heat.gif" alt="Neon Climate Card in heating mode, airflow animated by a WebGL fluid solver" width="434">
+<img src="https://raw.githubusercontent.com/cerealkiller57540/neon-climate-card/main/images/heat.webp" alt="Neon Climate Card in heating mode, airflow animated by a WebGL fluid solver" width="434">
 
 </div>
 
 The air under the louvres is not a looping animation: it is a small Navier–Stokes solver running on the GPU. One jet per slot, the colour follows the HVAC mode, the strength follows the fan speed, and the slats follow `swing_mode`.
 
 <p>
-  <img src="https://raw.githubusercontent.com/cerealkiller57540/neon-climate-card/main/images/heat.png" alt="Neon Climate Card in heating mode" width="400">
+  <img src="https://raw.githubusercontent.com/cerealkiller57540/neon-climate-card/main/images/cool.webp" alt="Neon Climate Card in cooling mode, under another theme" width="400">
   <img src="https://raw.githubusercontent.com/cerealkiller57540/neon-climate-card/main/images/off.png" alt="Neon Climate Card switched off" width="400">
 </p>
 
@@ -106,7 +106,7 @@ The other `flow_*` settings (`fan`, `wobble`, `speed`, `taper`, `glow`, `smoke_s
 
 **Some cards go blank on my Android phone.** Android WebViews keep at most 8 WebGL contexts per page and drop the oldest one. This card uses a single context and only while the airflow is visible. If you run many WebGL cards on one view, use `flow_quality: off` on some of them.
 
-**Which theme is in the screenshots?** Neo Tokyo, the author's own dark theme (not published). The card works with any theme.
+**Which theme is in the screenshots?** Three different dark themes, one per picture, to show how the card follows yours. It works with any theme.
 
 ## 🌃 More neon cards
 
