@@ -1,6 +1,6 @@
 # Third-party assets
 
-The code in this repository is released under the MIT licence (see `LICENSE`), **except** for the following embedded asset.
+The code in this repository is released under the MIT licence (see `LICENSE`), **except** for the following embedded fonts.
 
 ## Orbitron font
 
@@ -8,7 +8,15 @@ The code in this repository is released under the MIT licence (see `LICENSE`), *
 
 > Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name "Orbitron".
 
-Orbitron is licensed under the SIL Open Font License 1.1, reproduced below.
+## Tilt Neon font
+
+`dist/neon-climate-card.js` also embeds a **modified version** of Tilt Neon: a subset reduced to the digits and a few signs used by the setpoint display, declared under the family name "NCC2 Tilt Neon".
+
+> Copyright 2019 The Tilt Project Authors (https://github.com/googlefonts/Tilt-Fonts)
+
+## Licence
+
+Both fonts are licensed under the SIL Open Font License 1.1, reproduced below.
 
 Copyright 2018 The Orbitron Project Authors (https://github.com/theleagueof/orbitron), with Reserved Font Name: "Orbitron"
 
